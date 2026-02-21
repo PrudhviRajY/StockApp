@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock AI | Fintech Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&family=Inter:wght@300;400;600;800&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+
+    <!-- Real-time Ticker Bar -->
+    <div class="ticker-wrap">
+        <div class="ticker">
+            <div class="ticker-item">NIFTY 50 <span class="up">▲ 25,271</span></div>
+            <div class="ticker-item">SENSEX <span class="up">▲ 82,814</span></div>
+            <div class="ticker-item">S&P 500 <span class="down">▼ 5,346</span></div>
+            <div class="ticker-item">NASDAQ <span class="up">▲ 16,745</span></div>
+            <div class="ticker-item">USD/INR <span class="neutral">90.73</span></div>
+            <div class="ticker-item">GOLD <span class="up">▲ 1,56,960</span></div>
+            <!-- Duplicate for infinite scroll effect (optional in basic CSS) -->
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <span class="icon">⚡</span>
+                <h1>StockAI <span class="badge">PRO</span></h1>
+            </div>
+            <p class="subtitle">AI-Powered Algorithmic Trading System</p>
+        </header>
+
+        <!-- Search Section -->
+        <section class="search-section">
+            <form method="POST" action="/" class="search-form glass-panel">
+                <span class="search-icon">🔍</span>
+                <input type="text" name="ticker" placeholder="Search Ticker (e.g., RELIANCE.NS, TSLA)..." required
+                    value="{{ ticker|default('') }}">
+                <button type="submit">ANALYZE</button>
+            </form>
+            {% if error %}
+            <div class="error-msg glass-panel">{{ error }}</div>
+            {% endif %}
+
+            <div class="search-suggestions">
+                <p>Quick Access:</p>
+                <div class="ticker-tags">
+                    {% for t in ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'AAPL', 'TSLA', 'NVDA'] %}
+                    <span class="ticker-pill" onclick="analyzeStock('{{t}}')">{{ t }}</span>
+                    {% endfor %}
+                </div>
+                <div style="margin-top: 1rem;">
+                    <a href="/trending" class="ticker-pill"
+                        style="background: rgba(var(--primary-rgb), 0.2); border-color: var(--primary); color: white; text-decoration: none; font-weight: 600;">
+                        🔥 View Top Trending Stocks
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        {% if graphJSON %}
+        <!-- AI Dashboard -->
+        <div class="dashboard-grid">
+
+            <!-- Metrics Column -->
+            <div class="metrics-col">
+                <div class="card metric-card glass-panel">
+                    <h3>Current Price (INR)</h3>
+                    <div class="value">{{ current_price }}</div>
+                    <div class="sub-value">Real-Time Data</div>
+                </div>
+
+                <div class="card metric-card glass-panel {{ 'positive' if trend == 'UP' else 'negative' }}">
+                    <h3>AI Price Target</h3>
+                    <div class="value">
+                        {{ predicted_price }}
+                        <span class="trend-icon">
+                            {% if trend == 'UP' %}▲{% else %}▼{% endif %}
+                        </span>
+                    </div>
+                    <div class="sub-value">{{ difference }} (24h Forecast)</div>
+                </div>
+
+                <div
+                    class="card metric-card glass-panel {{ 'action-buy' if recommendation == 'BUY' else 'action-sell' if recommendation == 'SELL' else 'action-hold' }}">
+                    <h3>Signal</h3>
+                    <div class="value action-text">{{ recommendation }}</div>
+                    <div class="feature-bar-label">Signal Detection</div>
+                    <div class="feature-bar-bg">
+                        <div class="feature-bar-fill"
+                            style="width: {{ confidence_score if confidence_score else '50%' }};"></div>
+                    </div>
+                </div>
+            </div>
+
+
+
+
+
+            <!-- Insight & Context Column -->
+            <div class="insight-col">
+                <div class="card analysis-card glass-panel">
+                    <div class="card-header">
+                        <h3> AI Model Insight</h3>
+                        <span class="confidence-badge">Confidence: {{ confidence_score }}</span>
+                    </div>
+                    <p class="insight-text">{{ ai_insight }}</p>
+
+                    <!-- Compact Calculator Toggle Button -->
+                    <div style="text-align: right; margin-bottom: 1rem;">
+                        <button id="calc-toggle-btn" class="btn-text" onclick="toggleCalculator()"
+                            style="font-size: 0.8rem; padding: 0.4rem 0.8rem; width: auto; border-color: var(--primary);">
+                            🔮 Predict Future Value
+                        </button>
+                    </div>
+
+                    <div class="model-info">
+                        <span>Model: Linear Regression v1.0</span>
+                        <span>Training Data: 3 Months</span>
+                    </div>
+                </div>
+
+                <div class="card chart-card glass-panel">
+                    <div id="plotly-chart"></div>
+                </div>
+
+                <!-- Hidden Investment Calculator Panel (Moved here) -->
+                <div id="calculator-section" class="card glass-panel"
+                    style="display: none; padding: 1.5rem; margin-top: 0;">
+                    <h3
+                        style="margin-bottom: 1rem; font-size: 1rem; color: var(--text-muted); text-transform: uppercase;">
+                        Investment Calculator</h3>
+                    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                        <div style="flex: 1;">
+                            <label
+                                style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">Amount
+                                (₹)</label>
+                            <input type="number" id="calc-amount" placeholder="50000" class="glass-panel"
+                                style="width: 100%; padding: 0.5rem; color: white; border: 1px solid rgba(255,255,255,0.2); font-family: 'Roboto Mono', monospace;">
+                        </div>
+                        <div style="flex: 1;">
+                            <label
+                                style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">Target
+                                Date</label>
+                            <input type="date" id="calc-date" class="glass-panel"
+                                style="width: 100%; padding: 0.5rem; color: white; border: 1px solid rgba(255,255,255,0.2); font-family: sans-serif;">
+                        </div>
+                        <div style="display: flex; align-items: flex-end;">
+                            <button onclick="calculateForecast()"
+                                style="padding: 0.5rem 1rem; font-size: 0.9rem;">GO</button>
+                        </div>
+                    </div>
+
+                    <!-- Compact Results -->
+                    <div id="calc-results"
+                        style="display: none; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1);">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; text-align: center;">
+                            <div>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">Future Value</div>
+                                <div class="value" id="res-value" style="font-size: 1.2rem; margin-top: 0.2rem;">--
+                                </div>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">Profit / Loss</div>
+                                <div class="value" id="res-pl" style="font-size: 1.2rem; margin-top: 0.2rem;">--</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">Return</div>
+                                <div class="value" id="res-percent"
+                                    style="font-size: 1.2rem; margin-top: 0.2rem; color: var(--accent-cyan);">--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+
+
+        <!-- Portfolio Section -->
+        <section class="portfolio-section glass-panel">
+            <div class="section-header">
+                <h3>💼 Live Portfolio</h3>
+                <div class="portfolio-summary">
+                    <div class="p-item">
+                        <span class="label">Cash Balance</span>
+                        <span class="val">{{ cash_balance }}</span>
+                    </div>
+                    <div class="p-item">
+                        <span class="label">Net Worth</span>
+                        <span class="val highlight">{{ portfolio_value }}</span>
+                    </div>
+                </div>
+            </div>
+
+            {% if holdings %}
+            <div class="table-container">
+                <table class="fintech-table">
+                    <thead>
+                        <tr>
+                            <th>Asset</th>
+                            <th>Qty</th>
+                            <th>Avg Price</th>
+                            <th>Current Value</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in holdings %}
+                        <tr>
+                            <td class="font-mono"><strong>{{ item.ticker }}</strong></td>
+                            <td>{{ item.shares }}</td>
+                            <td>{{ item.avg_price }}</td>
+                            <td>{{ item.current_value }}</td>
+                            <td><span class="status-badge hold">HOLD</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            <div class="controls">
+                <button onclick="resetPortfolio()" class="btn-text">Reset Simulator</button>
+            </div>
+        </section>
+
+        <script>
+            var graphData = {{ graphJSON | safe }};
+            var layout = graphData.layout;
+
+            // Apply Dark/Fintech Theme to Chart
+            layout.paper_bgcolor = 'rgba(0,0,0,0)';
+            layout.plot_bgcolor = 'rgba(0,0,0,0)';
+            layout.font = { color: '#94a3b8' };
+            layout.xaxis.gridcolor = '#334155';
+            layout.yaxis.gridcolor = '#334155';
+            layout.xaxis.gridwidth = 0.5;
+            layout.yaxis.gridwidth = 0.5;
+
+            Plotly.newPlot('plotly-chart', graphData.data, layout, { responsive: true, displayModeBar: false });
+        </script>
+        {% endif %}
+
+        <!-- Major Companies Grid -->
+        <section class="reference-section glass-panel">
+            <h3>Market Watchlist</h3>
+            <div class="watchlist-grid">
+                {% for company in [
+                {'name': 'Apple', 'ticker': 'AAPL'},
+                {'name': 'Amazon', 'ticker': 'AMZN'},
+                {'name': 'Tesla', 'ticker': 'TSLA'},
+                {'name': 'NVIDIA', 'ticker': 'NVDA'},
+                {'name': 'Reliance', 'ticker': 'RELIANCE.NS'},
+                {'name': 'TCS', 'ticker': 'TCS.NS'},
+                {'name': 'HDFC Bank', 'ticker': 'HDFCBANK.NS'},
+                {'name': 'Infosys', 'ticker': 'INFY.NS'}
+                ] %}
+                <div class="watchlist-item" onclick="analyzeStock('{{ company.ticker }}')">
+                    <span class="comp-name">{{ company.name }}</span>
+                    <span class="comp-ticker">{{ company.ticker }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <footer class="app-footer">
+            <p>StockAI Pro &copy; 2026. Data provided by Yahoo Finance.</p>
+            <p class="disclaimer">Investment simulation only. Not financial advice.</p>
+        </footer>
+
+    </div>
+
+    <script>
+        function resetPortfolio() {
+            if (confirm('Reset portfolio to ₹10,00,000?')) {
+                fetch('/reset', { method: 'POST' })
+                    .then(r => r.json())
+                    .then(d => { if (d.status === 'success') window.location.href = '/'; });
+            }
+        }
+        function analyzeStock(t) {
+            const i = document.querySelector('input[name="ticker"]');
+            if (i) { i.value = t; document.querySelector('.search-form').submit(); }
+        }
+
+        // Calculator Logic
+        function toggleCalculator() {
+            const sec = document.getElementById('calculator-section');
+            const btn = document.getElementById('calc-toggle-btn');
+            if (sec.style.display === 'none') {
+                sec.style.display = 'block';
+                btn.innerHTML = 'Hide Calculator ▲';
+                // sec.scrollIntoView({ behavior: 'smooth' }); // Optional, maybe annoying if it jumps too much
+            } else {
+                sec.style.display = 'none';
+                btn.innerHTML = ' Predict Future Value';
+            }
+        }
+
+        function calculateForecast() {
+            const amount = document.getElementById('calc-amount').value;
+            const date = document.getElementById('calc-date').value;
+            // Get current ticker from the page context (we can grab it from difference/results or render it into a var)
+            // Using the input field value relative to the page load
+            const ticker = document.querySelector('input[name="ticker"]').value;
+
+            if (!amount || !date || !ticker) {
+                alert("Please fill in all fields.");
+                return;
+            }
+
+            // Show loading or similar could be nice here
+            document.getElementById('calc-results').style.display = 'none';
+
+            fetch('/calculate_forecast', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `ticker=${encodeURIComponent(ticker)}&amount=${amount}&date=${date}`
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+
+                    if (document.getElementById('res-price')) document.getElementById('res-price').innerText = data.predicted_price;
+                    document.getElementById('res-value').innerText = data.future_value;
+
+                    const plEl = document.getElementById('res-pl');
+                    plEl.innerText = data.profit_loss;
+                    plEl.style.color = data.is_profit ? '#26E6A4' : '#FF4D6D';
+
+                    const pEl = document.getElementById('res-percent');
+                    pEl.innerText = data.percentage + "%";
+                    pEl.style.color = data.is_profit ? '#26E6A4' : '#FF4D6D';
+
+                    document.getElementById('calc-results').style.display = 'block';
+
+                    document.getElementById('calc-results').style.display = 'block';
+                })
+                .catch(err => {
+                    console.error(err);
+                    alert("Calculation failed.");
+                });
+        }
+    </script>
+</body>
+
+</html>
