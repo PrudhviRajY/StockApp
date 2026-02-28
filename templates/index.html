@@ -28,23 +28,33 @@
     </div>
 
     <div class="container">
-        <!-- Header -->
-        <header class="app-header">
-            <div class="logo">
-                <span class="icon">⚡</span>
-                <h1>StockAI <span class="badge">PRO</span></h1>
-            </div>
-            <p class="subtitle">AI-Powered Algorithmic Trading System</p>
-        </header>
+        <main class="main">
+            <!-- Header -->
+            <header class="app-header topbar">
+                <div class="topbar-inner">
+                    <div class="topbar-left"></div>
+                    <div class="main-header-center">
+                        <div class="main-brand-wrapper">
+                            <h1 class="main-brand">StockAI PRO</h1>
+                        </div>
+                    </div>
+                
+                </div>
+            </header>
 
         <!-- Search Section -->
         <section class="search-section">
-            <form method="POST" action="/" class="search-form glass-panel">
-                <span class="search-icon">🔍</span>
-                <input type="text" name="ticker" placeholder="Search Ticker (e.g., RELIANCE.NS, TSLA)..." required
-                    value="{{ ticker|default('') }}">
-                <button type="submit">ANALYZE</button>
-            </form>
+            <div class="search-wrapper">
+                <form method="POST" action="/" class="search-form glass-panel">
+                    <span class="search-icon">🔍</span>
+                    <input id="ticker-input" type="text" name="ticker" placeholder="Search Ticker (e.g., RELIANCE.NS, TSLA)..." required
+                        value="{{ ticker|default('') }}" autocomplete="off">
+                    <button type="submit">ANALYZE</button>
+                </form>
+
+                <!-- Autocomplete dropdown (populated by JS). Placed after the form so it pushes content down. -->
+                <div id="ticker-dropdown" class="autocomplete-dropdown" aria-hidden="true"></div>
+            </div>
             {% if error %}
             <div class="error-msg glass-panel">{{ error }}</div>
             {% endif %}
@@ -56,9 +66,8 @@
                     <span class="ticker-pill" onclick="analyzeStock('{{t}}')">{{ t }}</span>
                     {% endfor %}
                 </div>
-                <div style="margin-top: 1rem;">
-                    <a href="/trending" class="ticker-pill"
-                        style="background: rgba(var(--primary-rgb), 0.2); border-color: var(--primary); color: white; text-decoration: none; font-weight: 600;">
+                <div class="mt-1">
+                    <a href="/trending" class="ticker-pill trending-pill">
                         🔥 View Top Trending Stocks
                     </a>
                 </div>
@@ -94,8 +103,7 @@
                     <div class="value action-text">{{ recommendation }}</div>
                     <div class="feature-bar-label">Signal Detection</div>
                     <div class="feature-bar-bg">
-                        <div class="feature-bar-fill"
-                            style="width: {{ confidence_score if confidence_score else '50%' }};"></div>
+                        <div class="feature-bar-fill" data-fill="{{ confidence_score if confidence_score else '50%' }}"></div>
                     </div>
                 </div>
             </div>
@@ -114,11 +122,8 @@
                     <p class="insight-text">{{ ai_insight }}</p>
 
                     <!-- Compact Calculator Toggle Button -->
-                    <div style="text-align: right; margin-bottom: 1rem;">
-                        <button id="calc-toggle-btn" class="btn-text" onclick="toggleCalculator()"
-                            style="font-size: 0.8rem; padding: 0.4rem 0.8rem; width: auto; border-color: var(--primary);">
-                            🔮 Predict Future Value
-                        </button>
+                    <div class="align-right mb-1">
+                        <button id="calc-toggle-btn" class="btn-text" onclick="toggleCalculator()">🔮 Predict Future Value</button>
                     </div>
 
                     <div class="model-info">
@@ -132,49 +137,36 @@
                 </div>
 
                 <!-- Hidden Investment Calculator Panel (Moved here) -->
-                <div id="calculator-section" class="card glass-panel"
-                    style="display: none; padding: 1.5rem; margin-top: 0;">
-                    <h3
-                        style="margin-bottom: 1rem; font-size: 1rem; color: var(--text-muted); text-transform: uppercase;">
-                        Investment Calculator</h3>
-                    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-                        <div style="flex: 1;">
-                            <label
-                                style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">Amount
-                                (₹)</label>
-                            <input type="number" id="calc-amount" placeholder="50000" class="glass-panel"
-                                style="width: 100%; padding: 0.5rem; color: white; border: 1px solid rgba(255,255,255,0.2); font-family: 'Roboto Mono', monospace;">
+                <div id="calculator-section" class="card glass-panel hidden calc-section">
+                    <h3 class="calc-title">Investment Calculator</h3>
+                    <div class="calc-row">
+                        <div class="calc-col">
+                            <label class="small-label">Amount (₹)</label>
+                            <input type="number" id="calc-amount" placeholder="50000" class="input glass-panel">
                         </div>
-                        <div style="flex: 1;">
-                            <label
-                                style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">Target
-                                Date</label>
-                            <input type="date" id="calc-date" class="glass-panel"
-                                style="width: 100%; padding: 0.5rem; color: white; border: 1px solid rgba(255,255,255,0.2); font-family: sans-serif;">
+                        <div class="calc-col">
+                            <label class="small-label">Target Date</label>
+                            <input type="date" id="calc-date" class="input glass-panel">
                         </div>
-                        <div style="display: flex; align-items: flex-end;">
-                            <button onclick="calculateForecast()"
-                                style="padding: 0.5rem 1rem; font-size: 0.9rem;">GO</button>
+                        <div class="align-end">
+                            <button class="btn-primary" onclick="calculateForecast()">GO</button>
                         </div>
                     </div>
 
                     <!-- Compact Results -->
-                    <div id="calc-results"
-                        style="display: none; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1);">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; text-align: center;">
+                    <div id="calc-results" class="hidden calc-results">
+                        <div class="grid-3">
                             <div>
-                                <div style="font-size: 0.75rem; color: var(--text-muted);">Future Value</div>
-                                <div class="value" id="res-value" style="font-size: 1.2rem; margin-top: 0.2rem;">--
-                                </div>
+                                <div class="small-label">Future Value</div>
+                                <div class="value res-value" id="res-value">--</div>
                             </div>
                             <div>
-                                <div style="font-size: 0.75rem; color: var(--text-muted);">Profit / Loss</div>
-                                <div class="value" id="res-pl" style="font-size: 1.2rem; margin-top: 0.2rem;">--</div>
+                                <div class="small-label">Profit / Loss</div>
+                                <div class="value res-value" id="res-pl">--</div>
                             </div>
                             <div>
-                                <div style="font-size: 0.75rem; color: var(--text-muted);">Return</div>
-                                <div class="value" id="res-percent"
-                                    style="font-size: 1.2rem; margin-top: 0.2rem; color: var(--accent-cyan);">--</div>
+                                <div class="small-label">Return</div>
+                                <div class="value res-value res-percent" id="res-percent">--</div>
                             </div>
                         </div>
                     </div>
@@ -296,13 +288,12 @@
         function toggleCalculator() {
             const sec = document.getElementById('calculator-section');
             const btn = document.getElementById('calc-toggle-btn');
-            if (sec.style.display === 'none') {
-                sec.style.display = 'block';
-                btn.innerHTML = 'Hide Calculator ▲';
-                // sec.scrollIntoView({ behavior: 'smooth' }); // Optional, maybe annoying if it jumps too much
+            if (sec.classList.contains('hidden')) {
+                sec.classList.remove('hidden');
+                btn.innerText = 'Hide Calculator ▲';
             } else {
-                sec.style.display = 'none';
-                btn.innerHTML = ' Predict Future Value';
+                sec.classList.add('hidden');
+                btn.innerText = '🔮 Predict Future Value';
             }
         }
 
@@ -319,7 +310,7 @@
             }
 
             // Show loading or similar could be nice here
-            document.getElementById('calc-results').style.display = 'none';
+            document.getElementById('calc-results').classList.add('hidden');
 
             fetch('/calculate_forecast', {
                 method: 'POST',
@@ -338,21 +329,116 @@
 
                     const plEl = document.getElementById('res-pl');
                     plEl.innerText = data.profit_loss;
-                    plEl.style.color = data.is_profit ? '#26E6A4' : '#FF4D6D';
+                    plEl.classList.toggle('profit', data.is_profit);
+                    plEl.classList.toggle('loss', !data.is_profit);
 
                     const pEl = document.getElementById('res-percent');
                     pEl.innerText = data.percentage + "%";
-                    pEl.style.color = data.is_profit ? '#26E6A4' : '#FF4D6D';
+                    pEl.classList.toggle('profit', data.is_profit);
+                    pEl.classList.toggle('loss', !data.is_profit);
 
-                    document.getElementById('calc-results').style.display = 'block';
-
-                    document.getElementById('calc-results').style.display = 'block';
+                    document.getElementById('calc-results').classList.remove('hidden');
                 })
                 .catch(err => {
                     console.error(err);
                     alert("Calculation failed.");
                 });
         }
+    </script>
+    <script>
+        (function(){
+            const stocks = [
+                { name: "Apple", ticker: "AAPL" },
+                { name: "Microsoft", ticker: "MSFT" },
+                { name: "Tesla", ticker: "TSLA" },
+                { name: "NVIDIA", ticker: "NVDA" },
+                { name: "Alphabet", ticker: "GOOGL" },
+                { name: "Amazon", ticker: "AMZN" },
+                { name: "Meta", ticker: "META" },
+                { name: "Netflix", ticker: "NFLX" },
+                { name: "Reliance Industries", ticker: "RELIANCE.NS" },
+                { name: "TCS", ticker: "TCS.NS" },
+                { name: "Infosys", ticker: "INFY.NS" },
+                { name: "HDFC Bank", ticker: "HDFCBANK.NS" },
+                { name: "SBI", ticker: "SBIN.NS" },
+                { name: "ICICI Bank", ticker: "ICICIBANK.NS" },
+                { name: "Tata Motors", ticker: "TATAMOTORS.NS" },
+                { name: "Adani Enterprises", ticker: "ADANIENT.NS" },
+                { name: "Reliance Industries", ticker: "RELIANCE.BO" },
+                { name: "TCS", ticker: "TCS.BO" },
+                { name: "Infosys", ticker: "INFY.BO" }
+            ];
+
+            const input = document.getElementById('ticker-input');
+            const dropdown = document.getElementById('ticker-dropdown');
+            const wrapper = document.querySelector('.search-wrapper');
+
+            function hideDropdown() {
+                dropdown.classList.remove('visible');
+                dropdown.setAttribute('aria-hidden', 'true');
+                setTimeout(() => { dropdown.innerHTML = ''; }, 220);
+            }
+
+            function showSuggestions(list) {
+                if (!list.length) { hideDropdown(); return; }
+                const html = list.map(s => {
+                    return `
+                        <div class="autocomplete-item" data-ticker="${s.ticker}">
+                            <div>
+                                <div class="ticker">${s.ticker}</div>
+                                <div class="meta">${s.name}</div>
+                            </div>
+                        </div>`;
+                }).join('');
+                dropdown.innerHTML = html;
+                dropdown.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => dropdown.classList.add('visible'));
+            }
+
+            input.addEventListener('input', (e) => {
+                const q = (e.target.value || '').trim().toLowerCase();
+                if (!q) { hideDropdown(); return; }
+                const matches = stocks.filter(s => s.ticker.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)).slice(0, 12);
+                showSuggestions(matches);
+            });
+
+            dropdown.addEventListener('click', (e) => {
+                const item = e.target.closest('.autocomplete-item');
+                if (!item) return;
+                const ticker = item.getAttribute('data-ticker');
+                if (!ticker) return;
+                input.value = ticker;
+                hideDropdown();
+                input.focus();
+            });
+
+            // Hide when clicking outside wrapper (form + dropdown)
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.search-wrapper')) {
+                    hideDropdown();
+                }
+            });
+
+            // Hide on ESC
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') hideDropdown();
+            });
+        })();
+    </script>
+    <script>
+        // Post-load UI adjustments
+        document.addEventListener('DOMContentLoaded', function(){
+            // Set feature bar widths from data-fill attributes
+            document.querySelectorAll('.feature-bar-fill').forEach(el => {
+                const fill = el.getAttribute('data-fill') || '50%';
+                el.style.width = fill;
+            });
+
+            // No sidebar in full-width layout; mobile toggle removed
+
+            // Update chart or UI fade-in where necessary
+            document.querySelectorAll('.card').forEach(c => c.classList.add('fade-in'));
+        });
     </script>
 </body>
 
